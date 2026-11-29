@@ -46,6 +46,10 @@ jobs:
       - run: node scripts/fetch-history.mjs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # reviews, issues, discussions: ~150 API points the first time, a few after
+      - run: node scripts/fetch-activity.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - run: node scripts/build.mjs
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -29,12 +29,15 @@
   const empty = document.querySelector(".roster-empty");
   const input = document.querySelector(".search input");
   const most = Math.max(...data.rows.map((r) => r.n));
+  // commits first when there are any, then whatever else they did most
+  const figures = (r) => [[r.c, "commit"], ...[[r.r, "review"], [r.i, "issue"], [r.q, "discussion"]].sort((a, b) => b[0] - a[0])]
+    .filter(([n]) => n).slice(0, 2).map(([n, w]) => plural(n, w)).join(" · ");
   const items = data.rows.map((r) => {
     const li = document.createElement("li");
     li.id = r.id;
     li.innerHTML = `<a href="c/${encodeURIComponent(r.id)}/">
       <span class="r-no"><span class="r-no-k">No.</span>${no4(r.no)}</span>
-      <span class="r-who"><span class="r-pic" aria-hidden="true">${r.pic ? `<img src="avatars/${esc(r.pic)}" alt="" loading="lazy" decoding="async">` : esc([...r.name][0].toUpperCase())}</span><span class="r-name"><b>${esc(r.name)}</b><small>${r.gh ? "@" + esc(r.login) : "no GitHub account"} · ${plural(r.c, "commit")}</small></span></span>
+      <span class="r-who"><span class="r-pic" aria-hidden="true">${r.pic ? `<img src="avatars/${esc(r.pic)}" alt="" loading="lazy" decoding="async">` : esc([...r.name][0].toUpperCase())}</span><span class="r-name"><b>${esc(r.name)}</b><small>${r.gh ? "@" + esc(r.login) : "no GitHub account"} · ${figures(r)}</small></span></span>
       <span class="r-role">${esc(r.role)}</span>
       <span class="r-places">${r.places.map((p) => `<span>${esc(p)}</span>`).join("")}</span>
       <span class="r-n">${r.n}<i style="width:${Math.max(3, Math.round((r.n / most) * 56))}px"></i></span>

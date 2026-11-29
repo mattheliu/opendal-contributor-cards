@@ -24,8 +24,12 @@ if (!existsSync(join(REPO, ".git")) && !existsSync(join(REPO, "HEAD"))) {
 }
 
 const history = JSON.parse(readFileSync(join(CACHE, "history.json"), "utf8")).commits;
-const data = model(P, REPO, history);
-console.log(`${data.totals.releases} releases, ${data.totals.commits} commits, ${data.totals.people} contributors (${data.cards.filter((c) => !c.gh).length} without a GitHub account${data.excluded ? `, ${data.excluded} left out on request` : ""})`);
+// reviews, issues and discussions, once a fetch of them has finished
+const actFile = join(CACHE, "activity.json");
+const activity = existsSync(actFile) ? JSON.parse(readFileSync(actFile, "utf8")) : null;
+if (activity && !activity.complete) console.log("activity fetch incomplete; leaving reviews, issues and discussions out");
+const data = model(P, REPO, history, activity && activity.complete ? activity : null);
+console.log(`${data.totals.releases} releases, ${data.totals.commits} commits, ${data.totals.reviews} reviews, ${data.totals.issues} issues, ${data.totals.discussions} discussions, ${data.totals.people} contributors (${data.cards.filter((c) => !c.gh).length} without a GitHub account${data.excluded ? `, ${data.excluded} left out on request` : ""})`);
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });

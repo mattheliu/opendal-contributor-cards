@@ -20,8 +20,23 @@ const THEME = `<script>(()=>{let m=null;try{m=localStorage.getItem("theme")}catc
 // the card is drawn on canvas; this is what it shows, in words
 function cardText(c) {
   const places = c.places.map((p) => p[0]);
-  return `Front: ${c.name}, contributor No. ${pad(c.no)}, ${c.role}. Since ${c.since.v}, credited in ${plural(c.n, "release")}, ${plural(c.c, "commit")}.`
+  return `Front: ${c.name}, contributor No. ${pad(c.no)}, ${c.role}. ${summary(c)}.`
     + (places.length ? ` Back: shaped ${places.join(", ")}; latest change: ${c.lines[0].s ? c.lines[0].s + ": " : ""}${c.lines[0].t}.` : "");
+}
+
+// what someone did, in words: "landed 255 commits, reviewed 314 pull
+// requests and opened 43 issues; credited in 46 releases since v0.29.0"
+function summary(c) {
+  const did = [
+    c.c && `landed ${plural(c.c, "commit")}`,
+    c.r && `reviewed ${plural(c.r, "pull request")}`,
+    c.i && `opened ${plural(c.i, "issue")}`,
+    c.q && `took part in ${plural(c.q, "discussion")}`,
+  ].filter(Boolean);
+  const list = did.length > 1 ? `${did.slice(0, -1).join(", ")} and ${did[did.length - 1]}` : did[0];
+  const since = new Date(c.since.t * 1000).toLocaleString("en", { month: "short", year: "numeric", timeZone: "UTC" });
+  const tail = c.n ? `credited in ${plural(c.n, "release")} since ${c.since.v}` : `since ${since}`;
+  return `${list[0].toUpperCase()}${list.slice(1)}; ${tail}`;
 }
 
 export function pages(P, { cards, releases, totals }, V) {
@@ -61,21 +76,19 @@ ${THEME}
 
   const foot = `<footer class="foot">
   <div class="odl-container foot-inner">
-    <p>Drawn from the public history of <a href="${P.github}">${esc(P.owner)}/${esc(P.repo)}</a>: ${plural(totals.commits, "commit")} and ${plural(totals.releases, "release")}, as of ${new Date().toISOString().slice(0, 10)}.${official ? "" : ` An unofficial community page, not affiliated with or endorsed by the Apache Software Foundation or the ${esc(P.name)} project.`}</p>
+    <p>Drawn from the public history of <a href="${P.github}">${esc(P.owner)}/${esc(P.repo)}</a>: ${plural(totals.commits, "commit")}, ${plural(totals.reviews, "review")}, ${plural(totals.issues, "issue")} and ${plural(totals.releases, "release")}, as of ${new Date().toISOString().slice(0, 10)}.${official ? "" : ` An unofficial community page, not affiliated with or endorsed by the Apache Software Foundation or the ${esc(P.name)} project.`}</p>
     <p>Don't want a card here? <a href="${P.removal}">Ask to have yours removed</a>; it goes in the next build.</p>
     <p>${esc(P.name)}, ${esc(P.short)}, Apache, the Apache feather and the ${esc(P.name)} project logo are either registered trademarks or trademarks of the Apache Software Foundation.</p>
   </div>
 </footer>`;
 
   // what the scripts need about the site itself
-  const site = (root) => ({ root, brand: official ? "logo" : "text", name: P.name, short: P.short, github: P.github, areas: P.areas.map(({ key, label }) => [key, label]) });
+  const site = (root) => ({ root, brand: official ? "logo" : "text", name: P.name, short: P.short, github: P.github, areas: P.areas.map(({ key, label }) => [key, label]), kinds: P.kinds.map(({ key, label }) => [key, label]) });
 
   function card(c) {
     const root = "../../";
-    const rel = plural(c.n, "release");
-    const desc = `${c.role}. Credited in ${rel} of ${P.name}, since ${c.since.v}.`;
+    const desc = `${c.role}. ${summary(c)}.`;
     const share = `I'm ${P.name} contributor No. ${pad(c.no)}: ${c.role}.`;
-    const latest = c.lines[0].v === "next" ? "main" : c.lines[0].v;
     return `<!doctype html>
 <html lang="en">
 <head>
@@ -98,7 +111,9 @@ ${nav(root, `${root}#${encodeURIComponent(c.id)}`)}
         </button>
         <div class="stage-foot">
           <p class="stage-hint" aria-live="polite"></p>
-          <a class="stage-more" href="#changelog">See all ${plural(c.lines.length, "change")} <span aria-hidden="true">↓</span></a>
+          ${c.lines.length
+            ? `<a class="stage-more" href="#changelog">See all ${plural(c.lines.length, "change")} <span aria-hidden="true">↓</span></a>`
+            : `<a class="stage-more" href="#activity">See all ${plural(c.acts.length, "contribution")} <span aria-hidden="true">↓</span></a>`}
         </div>
         <div class="sr-only" id="card-text">${esc(cardText(c))}</div>
       </div>
@@ -115,26 +130,26 @@ ${nav(root, `${root}#${encodeURIComponent(c.id)}`)}
       <div>
         <span class="odl-eyebrow">Contributor No. ${pad(c.no)}</span>
         <h1>${c.gh ? `<a href="https://github.com/${esc(c.login)}">${esc(c.name)}</a>` : esc(c.name)}</h1>
-        <p class="lede"><b>${esc(c.role)}.</b> Credited in ${rel} of ${esc(P.name)}, since <code>${esc(c.since.v)}</code>.</p>
+        <p class="lede"><b>${esc(c.role)}.</b> ${esc(summary(c))}.</p>
       </div>
       <dl class="stats">
         <div><dt>Commits</dt><dd>${c.c.toLocaleString("en")}</dd></div>
+        <div><dt>Reviews</dt><dd>${c.r.toLocaleString("en")}</dd></div>
+        <div><dt>Issues</dt><dd>${c.i.toLocaleString("en")}</dd></div>
         <div><dt>Releases</dt><dd>${c.n}</dd></div>
-        <div><dt>First release</dt><dd>${esc(c.since.v)}</dd></div>
-        <div><dt>Latest</dt><dd>${esc(latest)}</dd></div>
       </dl>
       <div class="viz">
-        <div class="viz-head"><span class="viz-label">Contribution wall</span><span class="viz-note">Changes by month and area. Select a cell to see them.</span></div>
-        <div class="wall" role="group" aria-label="Contribution wall: changes by month and area. Arrow keys move between months and areas."></div>
+        <div class="viz-head"><span class="viz-label">Contribution wall</span><span class="viz-note">What they did, by month: code by area, then reviews, issues and discussions. Select a cell to see it.</span></div>
+        <div class="wall" role="group" aria-label="Contribution wall: contributions by month and kind. Arrow keys move between months and rows."></div>
       </div>
-      <div class="viz">
+      ${c.n ? `<div class="viz">
         <div class="viz-head"><span class="viz-label">Releases</span><span class="viz-note">One bar per ${esc(P.short)} release. Select one to jump to it.</span></div>
         <div class="ribbon" role="group" aria-label="Releases ${esc(c.name)} is credited in. Arrow keys move between them."></div>
-      </div>
+      </div>` : ""}
     </div>
   </section>
 
-  <section class="section section-subtle" id="changelog">
+  ${c.lines.length ? `<section class="section section-subtle" id="changelog">
     <div class="odl-container odl-narrow">
       <div class="section-head">
         <span class="odl-eyebrow">Changelog</span>
@@ -145,7 +160,19 @@ ${nav(root, `${root}#${encodeURIComponent(c.id)}`)}
       <button class="btn btn-secondary more" type="button" hidden></button>
       <noscript><ul>${c.lines.slice(0, 60).map((l) => `<li><code>${esc(l.v)}</code> ${esc(l.s ? l.s + ": " : "")}${esc(l.t)}</li>`).join("")}</ul></noscript>
     </div>
-  </section>
+  </section>` : ""}
+  ${c.acts.length ? `<section class="section${c.lines.length ? "" : " section-subtle"}" id="activity">
+    <div class="odl-container odl-narrow">
+      <div class="section-head">
+        <span class="odl-eyebrow">Beyond code</span>
+        <h2 class="section-title">Reviews, issues and discussions.</h2>
+        <p class="section-lede">Pull requests they reviewed (credited to the release that shipped them), issues they opened, discussions they started, and answers that were accepted.</p>
+      </div>
+      <div class="chips" role="group" aria-label="Filter by kind" hidden></div>
+      <ol class="log"></ol>
+      <button class="btn btn-secondary more" type="button" hidden></button>
+    </div>
+  </section>` : ""}
 </main>
 ${foot}
 <script type="application/json" id="data">${json({ site: site(root), card: c, releases, totals })}</script>
@@ -160,14 +187,14 @@ ${foot}
 
   function directory() {
     const root = "";
-    const rows = cards.map((c) => ({ id: c.id, login: c.login, gh: c.gh, name: c.name, no: c.no, role: c.role, n: c.n, c: c.c, pic: c.pic, last: c.last, places: c.places.slice(0, 3).map((p) => p[0]) }));
+    const rows = cards.map((c) => ({ id: c.id, login: c.login, gh: c.gh, name: c.name, no: c.no, role: c.role, n: c.n, c: c.c, r: c.r, i: c.i, q: c.q, pic: c.pic, last: c.last, places: c.places.slice(0, 3).map((p) => p[0]) }));
     // the hand of cards: the first to arrive, the most credited after them, the newest
     const byReleases = [...cards].sort((a, b) => b.n - a.n || a.no - b.no);
     const hand = [cards[0], byReleases.find((c) => c.no !== 1), cards[cards.length - 1]].filter(Boolean);
     return `<!doctype html>
 <html lang="en">
 <head>
-${head(root, `Contributors · ${P.name}™`, `${P.copy.title} ${P.copy.accent} Everyone who has landed a change in ${P.name}: ${plural(totals.people, "person")} across ${plural(totals.releases, "release")}.`)}
+${head(root, `Contributors · ${P.name}™`, `${P.copy.title} ${P.copy.accent} Everyone who has contributed to ${P.name}: ${plural(totals.people, "person")}, ${plural(totals.commits, "commit")}, ${plural(totals.reviews, "review")}, ${plural(totals.releases, "release")}.`)}
 <link rel="stylesheet" href="${asset(root, "card.css")}">
 </head>
 <body>
@@ -187,8 +214,8 @@ ${nav(root)}
         <dl class="stats">
           <div><dt>Contributors</dt><dd>${totals.people.toLocaleString("en")}</dd></div>
           <div><dt>Commits</dt><dd>${totals.commits.toLocaleString("en")}</dd></div>
+          <div><dt>Reviews</dt><dd>${totals.reviews.toLocaleString("en")}</dd></div>
           <div><dt>Releases</dt><dd>${totals.releases}</dd></div>
-          <div><dt>Since</dt><dd>${new Date(totals.first * 1000).getUTCFullYear()}</dd></div>
         </dl>
       </div>
       <div class="hand" aria-label="Three of the cards"></div>
@@ -200,7 +227,7 @@ ${nav(root)}
       <div class="section-head">
         <span class="odl-eyebrow">Roster</span>
         <h2 class="section-title">Everyone, in the order they arrived.</h2>
-        <p class="section-lede">Find anyone by name, handle, title, or the service and binding they worked on.</p>
+        <p class="section-lede">Find anyone by name, handle, title (Reviewer, Pathfinder…), or the service and binding they worked on.</p>
       </div>
       <div class="roster-bar">
         <label class="search"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><input type="search" placeholder="xuanwo, s3, python, Polyglot Binder…" aria-label="Find a contributor" autocomplete="off" spellcheck="false"><kbd aria-hidden="true">Ctrl K</kbd></label>

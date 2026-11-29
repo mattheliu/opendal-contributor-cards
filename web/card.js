@@ -438,9 +438,12 @@
     x.fillStyle = C.border;
     x.fillRect(M, 508, W - 2 * M, 1);
     const d = new Date(c.since.t * 1000);
-    const since = `${c.since.v} · ${String(d.getUTCMonth() + 1).padStart(2, "0")}/${String(d.getUTCFullYear() % 100).padStart(2, "0")}`;
+    const since = `${c.since.v ? c.since.v + " · " : ""}${String(d.getUTCMonth() + 1).padStart(2, "0")}/${String(d.getUTCFullYear() % 100).padStart(2, "0")}`;
+    // since, then the two figures that say most about them, whatever they did
+    const figures = [[c.n, "Releases"], [c.c, "Commits"], [c.r || 0, "Reviews"], [c.i || 0, "Issues"], [c.q || 0, "Discussions"]]
+      .filter(([n]) => n).slice(0, 2).map(([n, l], i) => [n.toLocaleString("en"), l, i ? 0 : 80]);
     let at = M;
-    for (const [v, l, min] of [[since, "Since", 130], [String(c.n), "Releases", 80], [c.c.toLocaleString("en"), "Commits", 0]]) {
+    for (const [v, l, min] of [[since, "Since", 130], ...figures]) {
       x.font = `600 19px ${MONO}`;
       x.fillStyle = C.fg;
       x.fillText(v, at, 550);
@@ -499,9 +502,13 @@
       label(x, `${c.n} of ${rels.length} releases`, W / 2, sy + sh + 28, 11, C.muted, "center");
     }
 
-    // their latest changes
-    eyebrow(x, "Latest changes", M, 236);
-    const lines = (c.lines || []).slice(0, LINES.n);
+    // their latest changes; or, for someone whose contributions are not
+    // code, their latest reviews, issues and discussions
+    const code = (c.lines || []).length > 0;
+    const TAG = { review: "review", issue: "issue", discussion: "started", answer: "answered" };
+    const rows = code ? c.lines : (c.acts || []).map((a) => ({ v: TAG[a.k], s: `#${a.n}`, t: a.t }));
+    eyebrow(x, code ? "Latest changes" : "Latest contributions", M, 236);
+    const lines = rows.slice(0, LINES.n);
     lines.forEach((l, i) => {
       const y = LINES.y + i * LINES.step;
       x.font = `400 14px ${MONO}`;
@@ -520,7 +527,7 @@
       x.fillStyle = C.fg;
       x.fillText(clip(x, l.t, room), px, y);
     });
-    const more = (c.total || (c.lines || []).length) - lines.length;
+    const more = (code ? c.total || c.lines.length : rows.length) - lines.length;
     if (more > 0) {
       x.font = `400 14px ${MONO}`;
       x.fillStyle = C.subtle;

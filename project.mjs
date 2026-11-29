@@ -47,6 +47,13 @@ export default {
   ],
   // someone whose changes spread across four or more areas, none dominant
   polymath: "All-Layer Polymath",
+  // contributions that are not code; the title when most of what someone did
+  // was one of these
+  kinds: [
+    { key: "review", label: "Reviews", role: "Reviewer" },
+    { key: "issue", label: "Issues", role: "Pathfinder" },
+    { key: "discussion", label: "Discussions", role: "Guide" },
+  ],
 
   area(type, scope, subject) {
     const t = (type || "").toLowerCase();
@@ -77,7 +84,7 @@ export default {
   copy: {
     title: "One Layer,",
     accent: "Many Hands.",
-    lede: "Everyone who has landed a change in OpenDAL, numbered in the order they first arrived. Each card is cut from its owner's commits: summits named after the services and bindings they shaped, and a stripe with a bar for every release they are in.",
+    lede: "Everyone who has landed a change, reviewed a pull request, filed an issue or answered a question in OpenDAL, numbered in the order they first showed up. Each card is cut from its owner's work: summits named after the services and bindings they shaped, and a stripe with a bar for every release they are in.",
     contribute: "https://github.com/apache/opendal/blob/main/CONTRIBUTING.md",
   },
 };

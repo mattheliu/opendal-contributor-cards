@@ -5,7 +5,7 @@
 // from the project config; nothing here is about one project.
 import { execFileSync } from "node:child_process";
 
-export function model(P, repo, history) {
+export function model(P, repo, history, activity) {
   const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", maxBuffer: 1 << 28 });
 
   // ---------------------------------------------------------------- releases
@@ -59,7 +59,16 @@ export function model(P, repo, history) {
   }
 
   // ------------------------------------------------------------------ people
+  // Everyone is ordered by their first contribution of any kind: a commit,
+  // a review, an issue, a discussion. Ties go to commit order, then to the
+  // order of authors on the commit.
   const people = new Map();
+  const person = (id, login, linked) => {
+    let p = people.get(id);
+    if (!p) people.set(id, (p = { id, login, linked, name: null, names: new Map(), avatar: null, first: [Infinity, Infinity, 0], commits: [], acts: [] }));
+    return p;
+  };
+  const before = (x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
   for (const c of commits) {
     const msg = parse(subject.get(c.oid) || c.head);
     const o = order.get(c.oid);
@@ -71,39 +80,74 @@ export function model(P, repo, history) {
       const id = r.id || r.login.toLowerCase();
       if (seen.has(id)) return;
       seen.add(id);
-      let p = people.get(id);
-      if (!p) people.set(id, (p = { id, login: r.login, linked: r.linked, name: null, names: new Map(), avatar: null, first: [Infinity, 0], commits: [] }));
+      const p = person(id, r.login, r.linked);
       if (r.linked && !p.linked) Object.assign(p, { linked: true, login: r.login });
       if (r.linked && a.uname) p.name = a.uname;
       if (r.linked && a.avatar) p.avatar = a.avatar;
       if (a.name) p.names.set(a.name, (p.names.get(a.name) || 0) + 1);
-      if (o < p.first[0] || (o === p.first[0] && pos < p.first[1])) p.first = [o, pos];
+      if (before([when, o, pos], p.first) < 0) p.first = [when, o, pos];
       p.commits.push({ o, oid: c.oid, when, rel: releaseOf.get(c.oid) || null, ...msg, area: P.area(msg.type, msg.scope, msg.subject) });
     });
   }
 
-  // a title from where their changes landed: what they did, never a rank
-  function title(areas) {
-    const total = Object.values(areas).reduce((a, b) => a + b, 0);
+  // The contributions that are not commits (fetch-activity.mjs): reviews on
+  // merged pull requests (credited to the release that shipped the change),
+  // issues (not duplicates, invalid or spam), discussions started, and
+  // accepted answers to someone else's discussion.
+  if (activity) {
+    const at = (s) => Math.floor(Date.parse(s) / 1000);
+    const add = (a, act) => {
+      if (!a || !a.login || P.bots.test(a.login)) return;
+      const p = person(a.login.toLowerCase(), a.login, true);
+      if (!p.linked) Object.assign(p, { linked: true, login: a.login });
+      if (a.name && !p.name) p.name = a.name;
+      if (a.avatar && !p.avatar) p.avatar = a.avatar;
+      p.acts.push(act);
+      if (before([act.d, Infinity, 0], p.first) < 0) p.first = [act.d, Infinity, 0];
+    };
+    for (const [n, pr] of Object.entries(activity.prs || {})) {
+      const v = pr.merge ? releaseOf.get(pr.merge) || (order.has(pr.merge) ? "next" : "") : "";
+      for (const r of pr.reviews) if (r.who.login !== pr.author) add(r.who, { k: "review", n: +n, t: pr.title, d: at(r.at || pr.merged), v });
+    }
+    for (const [n, is] of Object.entries(activity.issues || {})) {
+      if (is.reason === "DUPLICATE" || is.labels.some((l) => /^(invalid|spam|duplicate)$/.test(l))) continue;
+      add(is.who, { k: "issue", n: +n, t: is.title, d: at(is.at) });
+    }
+    for (const [n, d] of Object.entries(activity.discussions || {})) {
+      add(d.who, { k: "discussion", n: +n, t: d.title, d: at(d.at) });
+      if (d.answer && (!d.who || d.answer.who.login !== d.who.login)) add(d.answer.who, { k: "answer", n: +n, t: d.title, d: at(d.answer.at) });
+    }
+  }
+
+  // A title from what they did, never a rank: where their changes landed,
+  // or, when their other contributions outweigh their code three to one,
+  // what those mostly were.
+  function title(areas, kinds) {
+    const code = Object.values(areas).reduce((a, b) => a + b, 0);
+    const other = Object.entries(kinds).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
+    const all = code + other.reduce((sum, [, v]) => sum + v, 0);
+    if (!code || all - code >= 3 * code) return { key: other[0][0], title: P.kinds.find((x) => x.key === other[0][0]).role };
     const ranked = Object.entries(areas).sort((a, b) => b[1] - a[1]);
-    const broad = ranked.filter(([, v]) => v / total >= 0.08).length;
-    const polymath = total >= 20 && ranked[0][1] / total < 0.4 && broad >= 4;
+    const broad = ranked.filter(([, v]) => v / code >= 0.08).length;
+    const polymath = code >= 20 && ranked[0][1] / code < 0.4 && broad >= 4;
     const key = polymath ? "polymath" : ranked[0][0];
     return { key, title: polymath ? P.polymath : P.areas.find((x) => x.key === key).role };
   }
 
   const cards = [...people.values()]
-    .sort((a, b) => a.first[0] - b.first[0] || a.first[1] - b.first[1])
+    .sort((a, b) => before(a.first, b.first))
     .map((p, i) => {
       p.commits.sort((a, b) => b.o - a.o);
+      p.acts.sort((a, b) => b.d - a.d || b.n - a.n);
       const rels = [...new Set(p.commits.map((c) => c.rel).filter(Boolean))].sort(byVersion);
-      const areas = {}, places = new Map();
+      const areas = {}, places = new Map(), kinds = { review: 0, issue: 0, discussion: 0 };
       for (const c of p.commits) {
         areas[c.area] = (areas[c.area] || 0) + 1;
         const pl = P.place(c.scope);
         if (pl) places.set(pl, (places.get(pl) || 0) + 1);
       }
-      const t = title(areas);
+      for (const a of p.acts) kinds[a.k === "answer" ? "discussion" : a.k]++;
+      const t = title(areas, kinds);
       const oldest = p.commits[p.commits.length - 1];
       const usual = [...p.names.entries()].sort((a, b) => b[1] - a[1])[0];
       return {
@@ -117,8 +161,12 @@ export function model(P, repo, history) {
         rk: t.key,
         n: rels.length,
         c: p.commits.length,
-        since: { v: oldest.rel || "next", t: oldest.when },
-        last: p.commits[0].when,
+        r: kinds.review,
+        i: kinds.issue,
+        q: kinds.discussion,
+        // since their first contribution; v is the release of their first commit
+        since: { v: oldest ? oldest.rel || "next" : "", t: p.first[0] },
+        last: Math.max(p.commits.length ? p.commits[0].when : 0, p.acts.length ? p.acts[0].d : 0),
         rel: rels.map((r) => relIndex.get(r)),
         areas,
         places: [...places.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6),
@@ -126,6 +174,7 @@ export function model(P, repo, history) {
           v: c.rel || "next", s: c.scope || "", ty: c.type || "", t: c.subject, pr: c.pr,
           k: c.area, b: c.breaking ? 1 : 0, h: c.oid.slice(0, 10), d: c.when,
         })),
+        acts: p.acts.map((a) => ({ k: a.k, n: a.n, t: a.t, d: a.d, v: a.v || "" })),
       };
     });
 
@@ -134,12 +183,16 @@ export function model(P, repo, history) {
   const kept = cards.filter((c) => !excluded.has(c.id) && !excluded.has(c.login.toLowerCase()));
 
   const releases = tags.map((t) => ({ v: t, t: tagDate.get(t) }));
+  const sum = (k) => kept.reduce((s, c) => s + c[k], 0);
   const totals = {
     people: kept.length,
     commits: commits.length,
+    reviews: sum("r"),
+    issues: sum("i"),
+    discussions: sum("q"),
     releases: tags.length,
     first: tags.length ? tagDate.get(tags[0]) : 0,
-    lastCommit: Math.max(...commits.map((c) => Math.floor(Date.parse(c.date) / 1000))),
+    lastAt: Math.max(...kept.map((c) => c.last)),
   };
   return { cards: kept, releases, totals, excluded: cards.length - kept.length };
 }

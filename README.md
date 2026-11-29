@@ -1,6 +1,6 @@
 # OpenDAL contributor cards
 
-A card for everyone who has landed a change in [Apache OpenDAL](https://opendal.apache.org), built from the repository's history: numbered in the order people first arrived, titled by where their changes landed, with a contribution wall, a release ribbon and a full changelog behind each card.
+A card for everyone who has contributed to [Apache OpenDAL](https://opendal.apache.org): landed a change, reviewed a pull request, filed an issue or helped in a discussion. People are numbered in the order they first showed up and titled by what they did. Behind each card are a contribution wall, a release ribbon, a changelog and a list of their reviews, issues and discussions.
 
 > An unofficial community project. Not affiliated with or endorsed by the Apache Software Foundation or the Apache OpenDAL project.
 
@@ -15,6 +15,13 @@ git clone of the repo ──────────────────┘ 
 
 - `project.mjs`: everything specific to OpenDAL: which tags count as releases, how a commit scope maps to an area (services, bindings, core…), the titles, the copy. The build knows nothing else about the project.
 - `scripts/fetch-history.mjs`: pulls the default branch's history with each commit's authors and co-authors resolved to GitHub accounts. It's incremental.
+- `scripts/fetch-activity.mjs`: pulls the contributions that aren't commits. It's incremental too, and the build leaves them out until a fetch has finished. What counts:
+  - reviews on merged pull requests, credited to the release that shipped the change;
+  - issues opened, except duplicates and ones labelled invalid or spam;
+  - discussions started;
+  - accepted answers to someone else's discussion.
+
+  Comments and reactions don't count.
 - `scripts/lib/model.mjs`: releases (each commit is credited to the first release containing it), identity resolution (noreply addresses, name aliases, bots), titles.
 - `scripts/lib/avatars.mjs`: downloads avatars once and serves them with the site, so readers make no third-party requests.
 - `scripts/lib/pages.mjs`: the HTML for both modes (below).
@@ -32,6 +39,7 @@ The look follows OpenDAL's own [design system](https://github.com/apache/opendal
 ```bash
 git clone --filter=blob:none --no-checkout https://github.com/apache/opendal .cache/repo
 node scripts/fetch-history.mjs     # needs GITHUB_TOKEN or a signed-in `gh`
+node scripts/fetch-activity.mjs
 node scripts/build.mjs
 npm run serve                      # http://localhost:8811
 ```
