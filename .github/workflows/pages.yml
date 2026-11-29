@@ -1,0 +1,62 @@
+# Build the cards every day (and on demand) and publish them with GitHub Pages.
+# Settings → Pages → Source: "GitHub Actions". The default GITHUB_TOKEN is
+# enough to read a public repository's history through the GraphQL API.
+name: pages
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # history, avatars and the clone carry over between runs, so a daily
+      # build only fetches what is new
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: cards-${{ github.run_id }}
+          restore-keys: cards-
+      - name: Clone or update the repository
+        run: |
+          if [ -d .cache/repo ]; then
+            BRANCH=$(git -C .cache/repo symbolic-ref --short HEAD)
+            git -C .cache/repo fetch --prune --tags --update-head-ok origin "+HEAD:refs/heads/$BRANCH"
+          else
+            URL=$(node --input-type=module -e 'import P from "./project.mjs"; console.log(P.github)')
+            git clone --filter=blob:none --no-checkout "$URL.git" .cache/repo
+          fi
+      - run: node scripts/fetch-history.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: node scripts/build.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
