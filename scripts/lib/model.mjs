@@ -95,7 +95,10 @@ export function model(P, repo, history, activity) {
   // issues (not duplicates, invalid or spam), discussions started, and
   // accepted answers to someone else's discussion.
   if (activity) {
-    const at = (s) => Math.floor(Date.parse(s) / 1000);
+    // issues transferred in from another repository keep their old dates;
+    // nothing counts as earlier than the repository's first commit
+    const start = Math.min(...commits.map((c) => Math.floor(Date.parse(c.date) / 1000)));
+    const at = (s) => Math.max(start, Math.floor(Date.parse(s) / 1000));
     const add = (a, act) => {
       if (!a || !a.login || P.bots.test(a.login)) return;
       const p = person(a.login.toLowerCase(), a.login, true);
