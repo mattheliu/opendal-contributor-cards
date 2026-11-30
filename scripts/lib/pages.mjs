@@ -187,10 +187,12 @@ ${foot}
 
   function directory() {
     const root = "";
-    const rows = cards.map((c) => ({ id: c.id, login: c.login, gh: c.gh, name: c.name, no: c.no, role: c.role, n: c.n, c: c.c, r: c.r, i: c.i, q: c.q, pic: c.pic, last: c.last, places: c.places.slice(0, 3).map((p) => p[0]) }));
-    // the hand of cards: the first to arrive, the most credited after them, the newest
-    const byReleases = [...cards].sort((a, b) => b.n - a.n || a.no - b.no);
-    const hand = [cards[0], byReleases.find((c) => c.no !== 1), cards[cards.length - 1]].filter(Boolean);
+    // what the page needs about everyone: enough to draw the front of a card
+    // and to search; there is no order here beyond the alphabet
+    const people = cards.map((c) => ({
+      id: c.id, login: c.login, gh: c.gh, name: c.name, no: c.no, role: c.role, since: c.since,
+      n: c.n, c: c.c, r: c.r, i: c.i, q: c.q, pic: c.pic, places: c.places.slice(0, 3), areas: c.places.length ? undefined : c.areas,
+    }));
     return `<!doctype html>
 <html lang="en">
 <head>
@@ -208,7 +210,7 @@ ${nav(root)}
         <h1 class="hero-title">${esc(P.copy.title)} <br><span>${esc(P.copy.accent)}</span></h1>
         <p class="hero-lede">${esc(P.copy.lede)}</p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="c/${esc(cards[0].id)}/">See card No. 0001 <span class="btn-arrow">→</span></a>
+          <a class="btn btn-primary act-random" href="#find">Meet someone at random <span class="btn-arrow">→</span></a>
           <a class="btn btn-secondary" href="${P.copy.contribute}">Become a contributor</a>
         </div>
         <dl class="stats">
@@ -218,35 +220,35 @@ ${nav(root)}
           <div><dt>Releases</dt><dd>${totals.releases}</dd></div>
         </dl>
       </div>
-      <div class="hand" aria-label="Three of the cards"></div>
+      <section class="deck" aria-roledescription="carousel" aria-label="Contributors picked at random">
+        <div class="deck-cards"></div>
+        <div class="deck-foot">
+          <p class="deck-caption" aria-live="off"></p>
+          <div class="deck-controls">
+            <button class="icon-btn deck-pause" type="button" aria-pressed="false" aria-label="Pause"><svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5v11M13 4.5v11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.5v11l9-5.5z" fill="currentColor"/></svg></button>
+            <button class="icon-btn deck-next" type="button" aria-label="Next card"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button class="icon-btn deck-shuffle" type="button" aria-label="Pick others at random"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h3.5c2 0 3 1 4.2 3.2l.6 1.2C12.5 12.8 13.5 14 15.6 14H17M3 14h3.5c1.4 0 2.3-.5 3.1-1.5M12.3 7.4C13.1 6.5 14 6 15.6 6H17m-2-2 2 2-2 2m0 4 2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          </div>
+        </div>
+      </section>
     </div>
   </header>
 
-  <section class="section section-subtle">
-    <div class="odl-container">
+  <section class="section section-subtle" id="find">
+    <div class="odl-container odl-narrow">
       <div class="section-head">
-        <span class="odl-eyebrow">Roster</span>
-        <h2 class="section-title">Everyone, in the order they arrived.</h2>
-        <p class="section-lede">Find anyone by name, handle, title (Reviewer, Pathfinder…), or the service and binding they worked on.</p>
+        <span class="odl-eyebrow">Find a contributor</span>
+        <h2 class="section-title">Everyone has a card. Find one.</h2>
+        <p class="section-lede">Search by name, handle, title (Reviewer, Pathfinder…), or a service or binding someone worked on. There's no ranking here: matches come in alphabetical order.</p>
       </div>
-      <div class="roster-bar">
-        <label class="search"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><input type="search" placeholder="xuanwo, s3, python, Polyglot Binder…" aria-label="Find a contributor" autocomplete="off" spellcheck="false"><kbd aria-hidden="true">Ctrl K</kbd></label>
-        <div class="tabs" role="group" aria-label="Order the roster by">
-          <button type="button" data-sort="no" aria-pressed="true">No.</button>
-          <button type="button" data-sort="n" aria-pressed="false">Releases</button>
-          <button type="button" data-sort="last" aria-pressed="false">Recent</button>
-        </div>
-      </div>
-      <div class="roster">
-        <div class="roster-head" aria-hidden="true"><span>No.</span><span>Contributor</span><span>Title</span><span>Shaped</span><span>Releases</span></div>
-        <ol class="roster-list"></ol>
-        <p class="roster-empty" hidden>No contributor matches that, yet.</p>
-      </div>
+      <label class="search"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><input type="search" placeholder="xuanwo, s3, python, Reviewer…" aria-label="Find a contributor" aria-describedby="find-note" autocomplete="off" spellcheck="false"><kbd aria-hidden="true">Ctrl K</kbd></label>
+      <p class="finder-note" id="find-note" aria-live="polite">${plural(totals.people, "contributor")} to find.</p>
+      <ol class="finder-list" hidden></ol>
     </div>
   </section>
 </main>
 ${foot}
-<script type="application/json" id="data">${json({ site: site(root), rows, hand: hand.map((c) => ({ ...c, lines: c.lines.slice(0, 4), total: c.lines.length })), releases, totals })}</script>
+<script type="application/json" id="data">${json({ site: site(root), people, releases, totals })}</script>
 <script src="${asset(root, "ui.js")}"></script>
 <script src="${asset(root, "card.js")}"></script>
 <script src="${asset(root, "directory.js")}"></script>

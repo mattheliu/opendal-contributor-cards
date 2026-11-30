@@ -157,7 +157,7 @@ export function model(P, repo, history, activity) {
         id: p.id,
         login: p.login,
         gh: p.linked ? 1 : 0,
-        name: p.name || (usual && usual[0]) || p.login,
+        name: (p.name || (usual && usual[0]) || p.login).trim() || p.login,
         no: i + 1,
         avatar: p.avatar || (p.linked ? `https://avatars.githubusercontent.com/${encodeURIComponent(p.login)}` : ""),
         role: t.title,
