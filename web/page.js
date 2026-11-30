@@ -16,6 +16,62 @@
   const stage = ODStage.mount(document.querySelector(".stage"), { card: full, env, hint: document.querySelector(".stage-hint") });
   const ready = Promise.all([ODCard.ready, ODCard.face(pic).then((f) => { env.face = f; })]).then(stage.redraw);
 
+  // ------------------------------------------------- left and right
+  // Step to the cards either side (by number, which is arrival, not rank),
+  // or to someone at random: by the arrows beside the card, the arrow keys,
+  // or a swipe. The card slides out the way you went and the next one
+  // slides in from the other side.
+  const stageEl = document.querySelector(".stage");
+  const ENTER = "cards-enter";
+  function go(url, dir) {
+    if (UI.reduced.matches) { location.href = url; return; }
+    try { sessionStorage.setItem(ENTER, dir === "prev" ? "from-left" : "from-right"); } catch (e) {}
+    stageEl.classList.add(`leave-${dir}`);
+    setTimeout(() => { location.href = url; }, 220);
+  }
+  try {
+    const from = sessionStorage.getItem(ENTER);
+    if (from) { sessionStorage.removeItem(ENTER); stageEl.classList.add(`enter-${from}`); }
+  } catch (e) {}
+  for (const a of document.querySelectorAll(".flip-nav")) {
+    a.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; // a new tab: just open it
+      e.preventDefault();
+      go(a.href, a.dataset.dir);
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.metaKey || e.ctrlKey || e.altKey) return;
+    // the wall, the ribbon and form fields use the arrow keys themselves
+    if (e.target.closest("input, textarea, select, [contenteditable], .wall, .ribbon")) return;
+    const a = document.querySelector(`.flip-nav.is-${e.key === "ArrowLeft" ? "prev" : "next"}`);
+    if (a) { e.preventDefault(); go(a.href, a.dataset.dir); }
+  });
+  // a swipe across the card; the tap that ends it must not turn the card
+  let swipe = null, swiped = false;
+  stageEl.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") swipe = { x: e.clientX, y: e.clientY }; });
+  stageEl.addEventListener("pointerup", (e) => {
+    if (!swipe) return;
+    const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) > 60 && Math.abs(dy) < 50) {
+      swiped = true;
+      setTimeout(() => { swiped = false; }, 400);
+      const a = document.querySelector(`.flip-nav.is-${dx > 0 ? "prev" : "next"}`);
+      if (a) go(a.href, a.dataset.dir);
+    }
+  });
+  stage.el.addEventListener("click", (e) => { if (swiped) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  const randomBtn = document.querySelector(".stage-random");
+  if (randomBtn) randomBtn.addEventListener("click", async () => {
+    randomBtn.disabled = true;
+    try {
+      const ids = await (await fetch(`${site.root}c/index.json`)).json();
+      const others = ids.filter((id) => id !== c.id);
+      go(`${site.root}c/${encodeURIComponent(others[Math.floor(Math.random() * others.length)])}/`, "next");
+    } catch (e) { randomBtn.disabled = false; }
+  });
+
   const link = location.href.split(/[?#]/)[0];
   const save = document.querySelector(".act-save");
   if (HTMLCanvasElement.prototype.toBlob) {

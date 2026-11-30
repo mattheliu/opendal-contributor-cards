@@ -49,5 +49,7 @@ for (const c of data.cards) {
   writeFileSync(join(OUT, "c", c.id, "index.html"), page.card(c));
 }
 writeFileSync(join(OUT, "index.html"), page.directory());
+// every card's address, for "someone at random" on a card page
+writeFileSync(join(OUT, "c", "index.json"), JSON.stringify(data.cards.map((c) => c.id)));
 writeFileSync(join(OUT, ".nojekyll"), "");
 console.log(`wrote ${data.cards.length} cards and the directory to dist/ (${P.mode} mode)`);

@@ -334,38 +334,69 @@ code { font-family: var(--odl-font-mono); font-size: 0.9em; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: var(--odl-space-3); margin-top: var(--odl-space-6); }
 .hero .stats { margin-top: var(--odl-space-8); }
 
-/* the deck: a stack of cards receding into depth; the top one lifts away
-   to the back every few seconds (directory.js) */
-.deck { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--odl-space-5); }
-.deck-cards {
-  position: relative; width: min(23rem, 82%); aspect-ratio: 1000 / 631; perspective: 1400px;
-  margin: var(--odl-space-7) var(--odl-space-7) 0 0;
+/* the ring: eight cards round a slowly turning ring (directory.js sets
+   --theta, --r and each card's shade) */
+.ring { position: relative; display: flex; flex-direction: column; gap: var(--odl-space-4); }
+.ring-stage {
+  position: relative; height: clamp(16rem, 29vw, 24rem); perspective: 1500px; perspective-origin: 50% 35%;
+  cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none;
 }
-.deck-card {
-  --s: 0; --d: 0ms;
-  position: absolute; inset: 0; display: block; border-radius: 3.2% / 5.07%;
-  transform: translate3d(calc(var(--s) * 3.2%), calc(var(--s) * -3.4%), calc(var(--s) * -46px)) rotate(calc(var(--s) * 1.4deg));
-  opacity: calc(1 - var(--s) * 0.1);
-  box-shadow: var(--odl-shadow-lg);
-  transition: transform 640ms var(--odl-ease-out), opacity 640ms var(--odl-ease-out), box-shadow var(--odl-dur) var(--odl-ease);
+.ring-stage:active { cursor: grabbing; }
+.ring-spin {
+  --theta: 0deg; --r: 360px;
+  position: absolute; left: 50%; top: 46%; width: clamp(12rem, 21vw, 18.5rem); aspect-ratio: 1000 / 631;
+  transform-style: preserve-3d;
+  transform: translate(-50%, -50%) translateZ(calc(var(--r) * -1)) rotateX(-7deg) rotateY(var(--theta));
 }
-.deck-card canvas { width: 100%; height: 100%; display: block; border-radius: inherit; }
-[data-theme="dark"] .deck-card { box-shadow: var(--odl-shadow-lg), 0 0 0 1px var(--odl-border-strong); }
-.deck-card:hover { box-shadow: var(--odl-shadow-lg), 0 0 0 2px var(--odl-accent-border); }
-/* a card going to the back arrives there unseen, then fades in */
-.deck-card.returning { transition: none; opacity: 0; }
-/* a fresh hand is dealt in, one card after another */
-.deck-cards.dealt .deck-card { animation: deal 560ms var(--odl-ease-out) both; animation-delay: var(--d); }
-@keyframes deal { from { opacity: 0; translate: 0 18px; scale: .96; } }
-.deck-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--odl-space-4); width: min(23rem, 82%); margin-right: var(--odl-space-7); }
-.deck-caption { margin: 0; min-width: 0; font-size: var(--odl-text-sm); color: var(--odl-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ring-card {
+  position: absolute; inset: 0; display: block; transform-style: preserve-3d; border-radius: 3.2% / 5.07%;
+  transform: rotateY(var(--a)) translateZ(var(--r));
+}
+.ring-face {
+  position: absolute; inset: 0; overflow: hidden; border-radius: 3.2% / 5.07%; background: #0a0d11;
+  -webkit-backface-visibility: hidden; backface-visibility: hidden;
+  box-shadow: 0 18px 40px -16px var(--card-ground), inset 0 1px 0 rgba(246, 248, 250, .12);
+}
+.ring-face.is-back { transform: rotateY(180deg); }
+[data-theme="dark"] .ring-face { box-shadow: 0 18px 40px -16px var(--card-ground), inset 0 0 0 1px #313b46; }
+.ring-face canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ring-shade { position: absolute; inset: 0; background: #05070a; opacity: 0; pointer-events: none; }
+.ring-card.is-front-card .ring-face.is-front { box-shadow: 0 26px 50px -18px var(--card-ground), 0 0 0 1px rgba(133, 169, 255, .35), inset 0 1px 0 rgba(246, 248, 250, .14); }
+.ring-card:focus-visible { outline: none; }
+.ring-card:focus-visible .ring-face.is-front { box-shadow: 0 0 0 2px var(--odl-bg), 0 0 0 4px var(--odl-accent); }
+/* the back of a card: the website's grid, the project's name, the bar */
+.deck-back {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  background-image: linear-gradient(rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.05) 1px, transparent 1px), linear-gradient(135deg, #161c24, #0a0d11);
+  background-size: 16px 16px, 16px 16px, auto;
+  font: 600 0.8125rem/1 var(--odl-font-sans); color: #e7ebf0; letter-spacing: -0.01em;
+}
+.deck-back i { width: 30px; height: 7px; background: #85a9ff; }
+/* a soft pool of shadow on the floor under the ring */
+.ring-floor {
+  position: absolute; left: 12%; right: 12%; bottom: 0; height: 26%; border-radius: 50%;
+  background: radial-gradient(closest-side, var(--card-ground), transparent); opacity: .5; filter: blur(8px); pointer-events: none;
+}
+.ring-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--odl-space-4); }
+.ring-caption { margin: 0; min-width: 0; font-size: var(--odl-text-sm); color: var(--odl-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-no { font: 500 var(--odl-text-xs) var(--odl-font-mono); color: var(--odl-fg-subtle); }
 .deck-role { color: var(--odl-fg-muted); }
-.deck-controls { display: flex; gap: 2px; flex: none; }
-.deck-controls .icon-btn { width: 2rem; height: 2rem; }
-.deck-controls svg { width: 18px; height: 18px; }
-.deck-pause .i-play, .deck.paused .deck-pause .i-pause { display: none; }
-.deck.paused .deck-pause .i-play { display: block; }
+.ring-controls { display: flex; gap: 2px; flex: none; }
+.ring-controls .icon-btn { width: 2rem; height: 2rem; }
+.ring-controls svg { width: 18px; height: 18px; }
+.ring-pause .i-play, .ring.paused .ring-pause .i-pause { display: none; }
+.ring.paused .ring-pause .i-play { display: block; }
+
+/* browse by first letter */
+.browse { display: flex; flex-wrap: wrap; gap: 4px; margin-top: var(--odl-space-4); }
+.letter {
+  min-width: 2rem; height: 2rem; padding: 0 0.4rem; border: 1px solid var(--odl-border); border-radius: var(--odl-radius-sm);
+  background: var(--odl-surface); color: var(--odl-fg); font: 500 var(--odl-text-xs)/1 var(--odl-font-mono); cursor: pointer;
+  transition: border-color var(--odl-dur) var(--odl-ease), background-color var(--odl-dur) var(--odl-ease), color var(--odl-dur) var(--odl-ease);
+}
+.letter:hover:not(:disabled) { border-color: var(--odl-accent); }
+.letter[aria-pressed="true"] { border-color: var(--odl-accent-border); background: var(--odl-accent-subtle); color: var(--odl-accent); }
+.letter:disabled { color: var(--odl-fg-subtle); opacity: .45; cursor: default; }
 .hero { overflow-x: clip; }
 @media (hover: none) { .search kbd { display: none; } }
 
@@ -406,7 +437,6 @@ code { font-family: var(--odl-font-mono); font-size: 0.9em; }
   .hero-inner { grid-template-columns: minmax(0, 1fr); }
   .finder-list a { grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); }
   .finder-list .r-places { display: none; }
-  .deck-cards, .deck-foot { margin-right: 0; }
   .nav-links a:not([aria-current]) { display: none; }
   .nav.is-community .nav-links { display: none; }
   .nav.is-community .nav-tools { margin-left: auto; }

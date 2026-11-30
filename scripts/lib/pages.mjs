@@ -13,6 +13,9 @@ const plural = (n, w) => `${n.toLocaleString("en")} ${w}${n === 1 ? "" : "s"}`;
 
 const ICON_GH = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 0-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2 0-.3-.5-1.5.2-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></svg>`;
 const ICON_THEME = `<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>`;
+const ICON_PAUSE = `<svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5v11M13 4.5v11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.5v11l9-5.5z" fill="currentColor"/></svg>`;
+const ICON_SHUFFLE = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h3.5c2 0 3 1 4.2 3.2l.6 1.2C12.5 12.8 13.5 14 15.6 14H17M3 14h3.5c1.4 0 2.3-.5 3.1-1.5M12.3 7.4C13.1 6.5 14 6 15.6 6H17m-2-2 2 2-2 2m0 4 2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const CHEVRON = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d === "prev" ? "M14.5 5.5 8 12l6.5 6.5" : "M9.5 5.5 16 12l-6.5 6.5"}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 // the theme is set before first paint; the key is Docusaurus' own, so a
 // choice made on the project's website carries over
 const THEME = `<script>(()=>{let m=null;try{m=localStorage.getItem("theme")}catch{}const q=matchMedia("(prefers-color-scheme: dark)");const a=()=>{document.documentElement.dataset.theme=m||(q.matches?"dark":"light")};q.addEventListener("change",()=>{if(!m)a()});a()})();</script>`;
@@ -85,8 +88,15 @@ ${THEME}
   // what the scripts need about the site itself
   const site = (root) => ({ root, brand: official ? "logo" : "text", name: P.name, short: P.short, github: P.github, areas: P.areas.map(({ key, label }) => [key, label]), kinds: P.kinds.map(({ key, label }) => [key, label]) });
 
+  // the cards before and after, by number (arrival, not rank), wrapping round
+  const at = new Map(cards.map((c, i) => [c.id, i]));
+  const brief = (c) => ({ id: c.id, no: c.no, name: c.name });
+  const neighbour = (dir, n) => `<a class="flip-nav is-${dir}" href="../${encodeURIComponent(n.id)}/" data-dir="${dir}" aria-label="${dir === "prev" ? "Previous" : "Next"} card: No. ${pad(n.no)}, ${esc(n.name)}"><span class="flip-nav-icon">${CHEVRON(dir)}</span><span class="flip-nav-no">No. ${pad(n.no)}</span></a>`;
+
   function card(c) {
     const root = "../../";
+    const i = at.get(c.id);
+    const near = { prev: brief(cards[(i - 1 + cards.length) % cards.length]), next: brief(cards[(i + 1) % cards.length]) };
     const desc = `${c.role}. ${summary(c)}.`;
     const share = `I'm ${P.name} contributor No. ${pad(c.no)}: ${c.role}.`;
     return `<!doctype html>
@@ -102,6 +112,8 @@ ${nav(root, `${root}#${encodeURIComponent(c.id)}`)}
     <div class="grid-wash odl-grid-bg" aria-hidden="true"></div>
     <div class="odl-container">
       <div class="stage" hidden>
+        <div class="stage-row">
+        ${neighbour("prev", near.prev)}
         <button class="card3d" type="button" aria-label="${esc(c.name)}'s contributor card. Turn it over" aria-pressed="false" aria-describedby="card-text">
           <span class="card3d-shadow" aria-hidden="true"></span>
           <span class="card3d-body">
@@ -109,8 +121,11 @@ ${nav(root, `${root}#${encodeURIComponent(c.id)}`)}
             <span class="card3d-rim is-left"></span><span class="card3d-rim is-right"></span>
           </span>
         </button>
+        ${neighbour("next", near.next)}
+        </div>
         <div class="stage-foot">
           <p class="stage-hint" aria-live="polite"></p>
+          <button class="stage-random" type="button">${ICON_SHUFFLE}<span>Someone at random</span></button>
           ${c.lines.length
             ? `<a class="stage-more" href="#changelog">See all ${plural(c.lines.length, "change")} <span aria-hidden="true">↓</span></a>`
             : `<a class="stage-more" href="#activity">See all ${plural(c.acts.length, "contribution")} <span aria-hidden="true">↓</span></a>`}
@@ -175,7 +190,7 @@ ${nav(root, `${root}#${encodeURIComponent(c.id)}`)}
   </section>` : ""}
 </main>
 ${foot}
-<script type="application/json" id="data">${json({ site: site(root), card: c, releases, totals })}</script>
+<script type="application/json" id="data">${json({ site: site(root), card: c, near, releases, totals })}</script>
 <script src="${asset(root, "ui.js")}"></script>
 <script src="${asset(root, "card.js")}"></script>
 <script src="${asset(root, "stage.js")}"></script>
@@ -220,14 +235,18 @@ ${nav(root)}
           <div><dt>Releases</dt><dd>${totals.releases}</dd></div>
         </dl>
       </div>
-      <section class="deck" aria-roledescription="carousel" aria-label="Contributors picked at random">
-        <div class="deck-cards"></div>
-        <div class="deck-foot">
-          <p class="deck-caption" aria-live="off"></p>
-          <div class="deck-controls">
-            <button class="icon-btn deck-pause" type="button" aria-pressed="false" aria-label="Pause"><svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4.5v11M13 4.5v11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.5v11l9-5.5z" fill="currentColor"/></svg></button>
-            <button class="icon-btn deck-next" type="button" aria-label="Next card"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-            <button class="icon-btn deck-shuffle" type="button" aria-label="Pick others at random"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h3.5c2 0 3 1 4.2 3.2l.6 1.2C12.5 12.8 13.5 14 15.6 14H17M3 14h3.5c1.4 0 2.3-.5 3.1-1.5M12.3 7.4C13.1 6.5 14 6 15.6 6H17m-2-2 2 2-2 2m0 4 2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <section class="ring" aria-roledescription="carousel" aria-label="Contributors picked at random">
+        <div class="ring-stage">
+          <div class="ring-spin"></div>
+          <div class="ring-floor" aria-hidden="true"></div>
+        </div>
+        <div class="ring-foot">
+          <p class="ring-caption" aria-live="off"></p>
+          <div class="ring-controls">
+            <button class="icon-btn ring-prev" type="button" aria-label="Previous card">${CHEVRON("prev")}</button>
+            <button class="icon-btn ring-pause" type="button" aria-pressed="false" aria-label="Pause">${ICON_PAUSE}</button>
+            <button class="icon-btn ring-next" type="button" aria-label="Next card">${CHEVRON("next")}</button>
+            <button class="icon-btn ring-shuffle" type="button" aria-label="Pick others at random">${ICON_SHUFFLE}</button>
           </div>
         </div>
       </section>
@@ -239,9 +258,10 @@ ${nav(root)}
       <div class="section-head">
         <span class="odl-eyebrow">Find a contributor</span>
         <h2 class="section-title">Everyone has a card. Find one.</h2>
-        <p class="section-lede">Search by name, handle, title (Reviewer, Pathfinder…), or a service or binding someone worked on. There's no ranking here: matches come in alphabetical order.</p>
+        <p class="section-lede">Search by name, handle, title, or a service or binding someone worked on, or browse by the first letter of a name. There's no ranking here: everything comes in alphabetical order.</p>
       </div>
       <label class="search"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><input type="search" placeholder="xuanwo, s3, python, Reviewer…" aria-label="Find a contributor" aria-describedby="find-note" autocomplete="off" spellcheck="false"><kbd aria-hidden="true">Ctrl K</kbd></label>
+      <div class="browse" role="group" aria-label="Browse by the first letter of a name"></div>
       <p class="finder-note" id="find-note" aria-live="polite">${plural(totals.people, "contributor")} to find.</p>
       <ol class="finder-list" hidden></ol>
     </div>

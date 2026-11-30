@@ -6,6 +6,40 @@
   animation: stage-in var(--odl-dur-slow) var(--odl-ease-out) both;
 }
 .stage[hidden] { display: none; }
+/* the card between its neighbours: arrows in the space either side */
+.stage-row { display: grid; grid-template-columns: auto minmax(0, 33rem) auto; align-items: center; gap: clamp(0.75rem, 5vw, 4rem); width: 100%; justify-content: center; }
+.stage-row .card3d { width: 100%; }
+.flip-nav { display: flex; flex-direction: column; align-items: center; gap: var(--odl-space-2); color: var(--odl-fg-muted); }
+.flip-nav-icon {
+  width: 3rem; height: 3rem; display: grid; place-items: center; border: 1px solid var(--odl-border-strong); border-radius: var(--odl-radius-pill);
+  background: var(--odl-surface); transition: border-color var(--odl-dur) var(--odl-ease), color var(--odl-dur) var(--odl-ease), transform var(--odl-dur-fast) var(--odl-ease);
+}
+.flip-nav-icon svg { width: 22px; height: 22px; }
+.flip-nav-no { font: 500 var(--odl-text-2xs) var(--odl-font-mono); letter-spacing: var(--odl-tracking-label); color: var(--odl-fg-subtle); }
+.flip-nav:hover { color: var(--odl-accent); }
+.flip-nav:hover .flip-nav-icon { border-color: var(--odl-accent); }
+.flip-nav.is-prev:hover .flip-nav-icon { transform: translateX(-2px); }
+.flip-nav.is-next:hover .flip-nav-icon { transform: translateX(2px); }
+.flip-nav:focus-visible { outline: none; }
+.flip-nav:focus-visible .flip-nav-icon { box-shadow: 0 0 0 2px var(--odl-bg), 0 0 0 4px var(--odl-accent); }
+.stage-random {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; cursor: pointer;
+  font: 500 var(--odl-text-xs)/1 var(--odl-font-mono); color: var(--odl-accent);
+}
+.stage-random svg { width: 15px; height: 15px; }
+.stage-random:hover { color: var(--odl-accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+/* going left or right: the card slides out that way, the next slides in */
+.stage.leave-next .card3d { transition: transform 220ms var(--odl-ease), opacity 220ms var(--odl-ease); transform: translateX(-8%) rotateY(14deg); opacity: 0; }
+.stage.leave-prev .card3d { transition: transform 220ms var(--odl-ease), opacity 220ms var(--odl-ease); transform: translateX(8%) rotateY(-14deg); opacity: 0; }
+.stage.enter-from-right .card3d { animation: from-right 420ms var(--odl-ease-out) both; }
+.stage.enter-from-left .card3d { animation: from-left 420ms var(--odl-ease-out) both; }
+@keyframes from-right { from { transform: translateX(10%) rotateY(-16deg); opacity: 0; } }
+@keyframes from-left { from { transform: translateX(-10%) rotateY(16deg); opacity: 0; } }
+@media (max-width: 640px) {
+  .stage-row { gap: var(--odl-space-2); }
+  .flip-nav-icon { width: 2.25rem; height: 2.25rem; }
+  .flip-nav-no { display: none; }
+}
 @keyframes stage-in { from { opacity: 0; transform: translateY(12px); } }
 
 .card3d {
